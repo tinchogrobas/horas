@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora de Horas de Trabajo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen flex items-center justify-center p-4">
+
+    <div class="bg-white rounded-xl shadow-lg p-8 w-full max-w-2xl">
+        <h1 class="text-2xl font-bold text-slate-800 mb-2">Sumadora de Horas</h1>
+        <p class="text-slate-500 mb-6 text-sm">Pega tus horas (ej: 21.15 + 3.05 + 6.10).</p>
+
+        <div class="mb-4">
+            <label class="block text-sm font-medium text-slate-700 mb-2">Ingresa los tiempos:</label>
+            <textarea id="inputTime" rows="4" 
+                class="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none font-mono text-sm"
+                placeholder="Ejemplo:&#10;21.15 + 3.05 + 6.05&#10;o&#10;5.30&#10;8.20"></textarea>
+        </div>
+
+        <div class="flex gap-3 mb-6">
+            <button onclick="calculate()" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-semibold transition w-full">
+                Calcular Total
+            </button>
+            <button onclick="clearAll()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-6 py-2 rounded-lg font-semibold transition">
+                Limpiar
+            </button>
+        </div>
+
+        <div id="resultArea" class="hidden bg-slate-50 rounded-lg p-6 border border-slate-200">
+            
+            <div class="text-center mb-6">
+                <span class="block text-slate-500 text-sm uppercase tracking-wider mb-1">Total Final</span>
+                <div class="text-4xl font-bold text-blue-600" id="finalResult">00 h 00 m</div>
+            </div>
+
+            <div class="border-t border-slate-200 pt-4">
+                <h3 class="font-semibold text-slate-700 mb-2 text-sm">📊 Desglose del cálculo:</h3>
+                <ul class="text-sm text-slate-600 space-y-1 font-mono">
+                    <li>Suma de horas directas: <span id="sumHours" class="font-bold text-slate-800">0</span> h</li>
+                    <li>Suma de minutos directos: <span id="sumMinutes" class="font-bold text-slate-800">0</span> min</li>
+                    <li>Conversión minutos a horas: <span id="conversion" class="text-blue-600">0 min = 0h + 0m</span></li>
+                    <li><strong>Cálculo Final:</strong> <span id="mathBreakdown"></span></li>
+                </ul>
+            </div>
+
+            <div class="mt-4 pt-4 border-t border-slate-200">
+                <details>
+                    <summary class="cursor-pointer text-xs text-slate-400 hover:text-blue-500">Ver valores detectados</summary>
+                    <p id="detectedValues" class="mt-2 text-xs text-slate-500 break-words font-mono"></p>
+                </details>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function calculate() {
+            const input = document.getElementById('inputTime').value;
+            
+            // 1. Limpiar y normalizar la entrada
+            // Reemplazamos el signo más por espacio, y quitamos espacios extra
+            let cleanInput = input.replace(/\+/g, ' ').replace(/\n/g, ' ');
+            
+            // Dividimos por espacios
+            let parts = cleanInput.split(' ').filter(item => item.trim() !== '');
+
+            let totalHours = 0;
+            let totalMinutes = 0;
+            let detected = [];
+
+            parts.forEach(part => {
+                // Intentamos separar por punto o dos puntos
+                let timeSplit = part.split(/[.:]/);
+                
+                if (timeSplit.length > 0) {
+                    let h = parseInt(timeSplit[0]) || 0;
+                    let m = 0;
+                    
+                    // Si hay parte de minutos
+                    if (timeSplit.length > 1) {
+                        // Caso especial: si escriben "3.05", split da "05", parseInt da 5. Correcto.
+                        // Si escriben "3.5", split da "5", parseInt da 5. Correcto según lógica de reloj simple.
+                        m = parseInt(timeSplit[1]) || 0;
+                        // Corrección de UX: si alguien pone "3.5" para decir "3 horas y media", 
+                        // en este sistema de "lista rápida" suele significar 5 minutos. 
+                        // Asumimos entrada literal como en el chat (3.05 = 5 min).
+                    }
+
+                    detected.push(`${h}h ${m}m`);
+                    totalHours += h;
+                    totalMinutes += m;
+                }
+            });
+
+            // 2. Lógica de conversión (60 min = 1 hora)
+            let additionalHours = Math.floor(totalMinutes / 60);
+            let remainingMinutes = totalMinutes % 60;
+            let finalTotalHours = totalHours + additionalHours;
+
+            // Formatear minutos para que siempre tengan dos dígitos (ej: 05)
+            let formattedMinutes = remainingMinutes.toString().padStart(2, '0');
+
+            // 3. Mostrar resultados en el DOM
+            document.getElementById('finalResult').innerText = `${finalTotalHours} h ${formattedMinutes} m`;
+            
+            document.getElementById('sumHours').innerText = totalHours;
+            document.getElementById('sumMinutes').innerText = totalMinutes;
+            
+            document.getElementById('conversion').innerText = 
+                `${totalMinutes} min ÷ 60 = ${additionalHours} horas extra + ${remainingMinutes} min restantes`;
+            
+            document.getElementById('mathBreakdown').innerText = 
+                `${totalHours}h (base) + ${additionalHours}h (extra) = ${finalTotalHours} horas`;
+
+            document.getElementById('detectedValues').innerText = detected.join(' + ');
+
+            document.getElementById('resultArea').classList.remove('hidden');
+        }
+
+        function clearAll() {
+            document.getElementById('inputTime').value = '';
+            document.getElementById('resultArea').classList.add('hidden');
+        }
+    </script>
+</body>
+</html>
